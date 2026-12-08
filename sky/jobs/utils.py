@@ -4812,7 +4812,11 @@ def format_job_table(
                                   if len(job_tasks) == 1 and not is_member else
                                   '-')
                 infra_str = task.get('infra')
-                if infra_str is None:
+                # Set by the API server for a Kubernetes context with a
+                # display name. `infra` comes from the jobs controller, which
+                # does not know the name, so format the column again.
+                region_display_name = task.get('region_display_name')
+                if infra_str is None or region_display_name:
                     cloud = task.get('cloud')
                     if cloud is None:
                         # Backward compatibility for old jobs controller without
@@ -4833,8 +4837,11 @@ def format_job_table(
                         region = None
                     if zone == '-':
                         zone = None
-                    infra_str = infra_utils.InfraInfo(cloud, region,
-                                                      zone).formatted_str()
+                    infra_str = infra_utils.InfraInfo(
+                        cloud, region, zone).formatted_str(
+                            display_name=region_display_name,
+                            display_name_ambiguous=bool(
+                                task.get('region_display_name_ambiguous')))
                 values.extend([
                     task.get('current_cluster_name', '-'),
                     task.get('job_id_on_pool_cluster', '-'),

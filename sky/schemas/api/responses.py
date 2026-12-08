@@ -229,6 +229,13 @@ class ManagedJobRecord(ResponseBaseModel):
     region: Optional[str] = None
     zone: Optional[str] = None
     infra: Optional[str] = None
+    # The display name configured for the region, if any, and whether another
+    # context has the same one. Set by the API server (not the jobs
+    # controller) for Kubernetes contexts with
+    # kubernetes.context_configs.<ctx>.display_name; unset otherwise and from
+    # older servers. `region` and `infra` keep the context name.
+    region_display_name: Optional[str] = None
+    region_display_name_ambiguous: Optional[bool] = None
     recovery_count: Optional[int] = None
     details: Optional[str] = None
     failure_reason: Optional[str] = None

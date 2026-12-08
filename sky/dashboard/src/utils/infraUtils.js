@@ -62,3 +62,28 @@ export function buildContextStatsKeyFromCloud(cloud, region) {
   }
   return buildContextStatsKey(region, { cloud });
 }
+
+/**
+ * The text shown for a region that has a display name: a Kubernetes context
+ * with `kubernetes.context_configs.<context>.display_name` on the API server,
+ * which sends the name along with the cluster and managed job records.
+ *
+ * Mirrors `InfraInfo.formatted_str()` on the CLI: the display name stands in
+ * for the context name, unless another context has the same display name, in
+ * which case both are shown to tell them apart. The full text always has both.
+ *
+ * Display only: filters, sorting and links keep using the context name.
+ *
+ * @param {string} region - The region, i.e. the context name
+ * @param {string} [displayName] - `region_display_name` of the record
+ * @param {boolean} [ambiguous] - `region_display_name_ambiguous` of the record
+ * @returns {{short: string, full: string}|null} - null without a display name
+ *   (none configured, or an API server that does not send it)
+ */
+export function regionDisplayLabels(region, displayName, ambiguous) {
+  if (!region || !displayName) {
+    return null;
+  }
+  const full = `${displayName}, ${region}`;
+  return { short: ambiguous ? full : displayName, full };
+}

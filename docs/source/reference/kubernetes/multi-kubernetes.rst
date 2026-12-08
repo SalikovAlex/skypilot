@@ -231,11 +231,15 @@ A few things to note:
   apart, also where only the display name is shown otherwise, e.g.
   ``Kubernetes (shared, cluster-a1b2c3d4)`` in ``sky status``. Using such a display name in
   ``--infra`` is an error that lists the matching contexts.
-* JSON output and the API keep returning the context name. ``sky status -o json`` returns the
-  display name in the additional ``region_display_name`` field.
+* JSON output and the API keep returning the context name. ``sky status -o json`` and
+  ``sky jobs queue -v -o json`` return the display name in the additional
+  ``region_display_name`` field.
 * With a remote API server, set the display name in the server's config, so that all users and
   the dashboard see the same name.
-* ``sky jobs queue`` and ``sky serve status`` show the context name.
+* The display name is also shown in the ``INFRA`` column of ``sky jobs queue -v``,
+  ``sky serve status`` and ``sky jobs pool status``, and in the Infra column of the dashboard's
+  clusters and jobs tables. Filters keep matching the context name, e.g. the dashboard's Infra
+  filter.
 
 
 Per-context configuration

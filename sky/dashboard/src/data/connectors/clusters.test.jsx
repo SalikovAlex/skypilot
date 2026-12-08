@@ -353,3 +353,61 @@ describe('getClusterHistory infra', () => {
     expect(rows[0].full_infra).toBe('Slurm (my-hpc-cluster)');
   });
 });
+
+// A Kubernetes context can have a display name on the API server
+// (kubernetes.context_configs.<context>.display_name), which the server sends
+// with the record. It is for the Infra cell only: `infra` and `full_infra`
+// are what the filter and the sort read, and they keep the context name.
+describe('getClusters context display names', () => {
+  const record = (overrides) => ({
+    name: 'c',
+    status: 'UP',
+    cloud: 'Kubernetes',
+    region: 'cluster-a1b2c3d4',
+    launched_at: 1700000000,
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('adds the display name beside the context name', async () => {
+    apiClient.fetch.mockResolvedValue([
+      record({ region_display_name: 'training-prod' }),
+    ]);
+    const [row] = await getClusters();
+    expect(row.infra_display).toBe('Kubernetes (training-prod)');
+    expect(row.full_infra_display).toBe(
+      'Kubernetes (training-prod, cluster-a1b2c3d4)'
+    );
+    expect(row.infra).toBe('Kubernetes (cluster-a1b2c3d4)');
+    expect(row.full_infra).toBe('Kubernetes (cluster-a1b2c3d4)');
+    expect(row.region).toBe('cluster-a1b2c3d4');
+  });
+
+  it('shows the context of a display name another context has', async () => {
+    apiClient.fetch.mockResolvedValue([
+      record({
+        region_display_name: 'shared',
+        region_display_name_ambiguous: true,
+      }),
+    ]);
+    const [row] = await getClusters();
+    expect(row.infra_display).toBe('Kubernetes (shared, cluster-a1b2c3d4)');
+  });
+
+  it('leaves the row alone without a display name', async () => {
+    // None configured, or an API server that does not send the field.
+    apiClient.fetch.mockResolvedValue([
+      record({}),
+      record({ region_display_name: null }),
+    ]);
+    const rows = await getClusters();
+    for (const row of rows) {
+      expect(row).not.toHaveProperty('infra_display');
+      expect(row).not.toHaveProperty('full_infra_display');
+      expect(row.infra).toBe('Kubernetes (cluster-a1b2c3d4)');
+    }
+  });
+});

@@ -39,6 +39,7 @@ from sky.utils import annotations
 from sky.utils import command_runner
 from sky.utils import common_utils
 from sky.utils import controller_utils
+from sky.utils import infra_utils
 from sky.utils import log_utils
 from sky.utils import message_utils
 from sky.utils import resources_utils
@@ -2189,6 +2190,18 @@ def _format_replica_table(replica_records: List[Dict[str, Any]], show_all: bool,
                     else:
                         assert resources_str_full is not None
                         resources_str = resources_str_full
+
+        # Set by the API server for a Kubernetes context with a display
+        # name. `infra` comes from the controller, which does not know the
+        # name, so format the column again. Kubernetes has no zones, so the
+        # cloud and region are all `infra` was built from.
+        region_display_name = record.get('region_display_name')
+        if region_display_name and record.get('region'):
+            infra = infra_utils.InfraInfo(
+                record.get('cloud'), record['region']).formatted_str(
+                    display_name=region_display_name,
+                    display_name_ambiguous=bool(
+                        record.get('region_display_name_ambiguous')))
 
         replica_values = [
             service_name,

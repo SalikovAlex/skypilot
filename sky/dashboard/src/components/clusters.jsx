@@ -1213,19 +1213,20 @@ export function ClusterTable({
         // clusters read can return it unchanged for the rest, instead of
         // reimplementing this markup. `fallback` keeps the no-plugin case
         // byte-identical.
+        // A Kubernetes context with a display name shows it; the filter,
+        // the sort and the plugin slot's `cluster` keep the context name.
+        const infraText = item.infra_display || item.infra;
         const infraContent = (
           <NonCapitalizedTooltip
-            content={item.full_infra || item.infra}
+            content={item.full_infra_display || item.full_infra || item.infra}
             className="text-sm text-muted-foreground"
           >
             <span>
               <Link href="/infra" className="text-blue-fg hover:underline">
                 {item.cloud}
               </Link>
-              {item.infra.includes('(') && (
-                <span>
-                  {' ' + item.infra.substring(item.infra.indexOf('('))}
-                </span>
+              {infraText.includes('(') && (
+                <span>{' ' + infraText.substring(infraText.indexOf('('))}</span>
               )}
             </span>
           </NonCapitalizedTooltip>

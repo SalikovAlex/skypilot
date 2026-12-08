@@ -2124,13 +2124,18 @@ export function ManagedJobsTable({
             );
           }
 
-          // Single task or group child - show full infra with tooltip
+          // Single task or group child - show full infra with tooltip.
+          // A Kubernetes context with a display name shows it; the filter,
+          // the sort and the plugin slot's `job` keep the context name.
+          const infraText = item.infra_display || item.infra;
           return (
             <TableCell className="whitespace-nowrap">
               {slotted(
                 item.infra && item.infra !== '-' ? (
                   <NonCapitalizedTooltip
-                    content={item.full_infra || item.infra}
+                    content={
+                      item.full_infra_display || item.full_infra || item.infra
+                    }
                     className="text-sm text-muted-foreground"
                   >
                     <span>
@@ -2140,14 +2145,14 @@ export function ManagedJobsTable({
                       >
                         {item.cloud || item.infra.split('(')[0].trim()}
                       </Link>
-                      {item.infra.includes('(') && (
+                      {infraText.includes('(') && (
                         <span>
                           {' ' +
                             (() => {
                               const NAME_TRUNCATE_LENGTH =
                                 UI_CONFIG.NAME_TRUNCATE_LENGTH;
-                              const fullRegionPart = item.infra.substring(
-                                item.infra.indexOf('(')
+                              const fullRegionPart = infraText.substring(
+                                infraText.indexOf('(')
                               );
                               const regionContent = fullRegionPart.substring(
                                 1,

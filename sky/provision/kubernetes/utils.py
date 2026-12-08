@@ -5543,6 +5543,34 @@ def is_region_display_name_ambiguous(cloud: Any, region: Optional[str]) -> bool:
         for context, other_display_name in get_context_display_names().items())
 
 
+def add_region_display_names(records: Iterable[Any]) -> None:
+    """Adds the region display name to records that have a cloud and a region.
+
+    Sets `region_display_name` and `region_display_name_ambiguous` on each
+    record whose `cloud` is Kubernetes and whose `region` is a context with a
+    display name; other records are left as they are. The records are dicts
+    or dict-like, e.g. managed job or service replica records.
+
+    The display names are read from the config once for all records, so this
+    must run where the config with the display names is loaded: on the API
+    server, not on a jobs or serve controller.
+    """
+    display_names = get_context_display_names()
+    if not display_names:
+        return
+    name_counts = collections.Counter(display_names.values())
+    for record in records:
+        cloud = record.get('cloud')
+        if cloud is None or str(cloud).lower() != 'kubernetes':
+            continue
+        display_name = display_names.get(record.get('region'))
+        if display_name is None:
+            continue
+        record['region_display_name'] = display_name
+        record['region_display_name_ambiguous'] = (name_counts[display_name] >
+                                                   1)
+
+
 def get_shadowed_display_name(context: str,
                               all_contexts: Iterable[str]) -> Optional[str]:
     """Returns the display name of a context if a context name shadows it.

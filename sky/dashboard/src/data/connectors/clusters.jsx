@@ -13,6 +13,7 @@ import { ENDPOINT } from '@/data/connectors/constants';
 import dashboardCache from '@/lib/cache';
 import { applyEnhancements } from '@/plugins/dataEnhancement';
 import { trackClusterAction } from '@/lib/analytics';
+import { regionDisplayLabels } from '@/utils/infraUtils';
 
 // ============ Pagination Plugin Integration ============
 
@@ -184,6 +185,14 @@ export async function getClusters({
       if (region_or_zone && region_or_zone.length > 25) {
         region_or_zone = truncateMiddle(region_or_zone, 25);
       }
+      // What the Infra cell shows for a Kubernetes context with a display
+      // name. `infra` and `full_infra` keep the context name: filters and
+      // sorting use them.
+      const displayLabels = regionDisplayLabels(
+        full_region_or_zone,
+        cluster.region_display_name,
+        cluster.region_display_name_ambiguous
+      );
       // INIT is overloaded: a cluster in INIT is either actively launching or
       // stuck in an abnormal/unhealthy state. The backend disambiguates via
       // init_kind so we can render a distinct "UNHEALTHY" badge (and a detail-
@@ -204,6 +213,10 @@ export async function getClusters({
         full_infra: full_region_or_zone
           ? `${cluster.cloud} (${full_region_or_zone})`
           : cluster.cloud,
+        ...(displayLabels && {
+          infra_display: `${cluster.cloud} (${truncateMiddle(displayLabels.short, 25)})`,
+          full_infra_display: `${cluster.cloud} (${displayLabels.full})`,
+        }),
         cpus: cluster.cpus,
         mem: cluster.memory,
         gpus: cluster.accelerators,

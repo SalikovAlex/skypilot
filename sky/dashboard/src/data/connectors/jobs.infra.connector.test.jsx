@@ -116,3 +116,68 @@ describe('getManagedJobs and the infra filter', () => {
     ).resolves.toMatchObject({ controllerStopped: true });
   });
 });
+
+// A Kubernetes context can have a display name on the API server, which the
+// server sends with the job record. It is for the Infra cell only: `infra`,
+// `full_infra`, `cloud` and `region` keep the context name, which is what the
+// Infra filter's suggestions are built from.
+describe('getManagedJobs context display names', () => {
+  const record = (overrides) => ({
+    job_id: 1,
+    task_id: 0,
+    job_name: 'j',
+    status: 'RUNNING',
+    cloud: 'Kubernetes',
+    region: 'cluster-a1b2c3d4',
+    ...overrides,
+  });
+
+  const rows = async (jobs) => {
+    apiClient.get.mockResolvedValue(ok({ jobs, total: jobs.length }));
+    return (await getManagedJobs({})).jobs;
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    apiClient.post.mockResolvedValue(accepted());
+  });
+
+  it('adds the display name beside the context name', async () => {
+    const [row] = await rows([
+      record({
+        region_display_name: 'training-prod',
+        accelerators: { H100: 1 },
+      }),
+    ]);
+    expect(row.infra_display).toBe('Kubernetes (training-prod)');
+    expect(row.full_infra_display).toBe(
+      'Kubernetes (training-prod, cluster-a1b2c3d4) (1xH100)'
+    );
+    expect(row.infra).toBe('Kubernetes (cluster-a1b2c3d4)');
+    expect(row.full_infra).toBe('Kubernetes (cluster-a1b2c3d4) (1xH100)');
+    expect(row.region).toBe('cluster-a1b2c3d4');
+  });
+
+  it('shows the context of a display name another context has', async () => {
+    const [row] = await rows([
+      record({
+        region_display_name: 'shared',
+        region_display_name_ambiguous: true,
+      }),
+    ]);
+    expect(row.infra_display).toBe('Kubernetes (shared, cluster-a1b2c3d4)');
+  });
+
+  it('leaves the row alone without a display name', async () => {
+    // None configured, or an API server that does not send the field.
+    const [plain, unset] = await rows([
+      record({}),
+      record({ region_display_name: null }),
+    ]);
+    for (const row of [plain, unset]) {
+      expect(row).not.toHaveProperty('infra_display');
+      expect(row).not.toHaveProperty('full_infra_display');
+      expect(row.infra).toBe('Kubernetes (cluster-a1b2c3d4)');
+    }
+  });
+});

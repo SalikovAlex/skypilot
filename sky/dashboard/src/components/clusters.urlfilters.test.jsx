@@ -158,3 +158,66 @@ describe('clusters filters in the URL', () => {
     await waitFor(() => expect(search()).toContain('history=10d'));
   });
 });
+
+// The display name of a Kubernetes context is what the Infra cell reads, and
+// nothing else: the Infra filter keeps matching the context name.
+describe('a Kubernetes context with a display name', () => {
+  const ROWS = [
+    {
+      ...cluster('alpha-train', 'UP', 'alice'),
+      cloud: 'Kubernetes',
+      region: 'ctx-a1b2',
+      infra: 'Kubernetes (ctx-a1b2)',
+      full_infra: 'Kubernetes (ctx-a1b2)',
+      infra_display: 'Kubernetes (training-prod)',
+      full_infra_display: 'Kubernetes (training-prod, ctx-a1b2)',
+    },
+    {
+      ...cluster('beta-eval', 'UP', 'alice'),
+      cloud: 'Kubernetes',
+      region: 'ctx-plain',
+      infra: 'Kubernetes (ctx-plain)',
+      full_infra: 'Kubernetes (ctx-plain)',
+    },
+  ];
+
+  const openRowsAt = async (search) => {
+    window.history.replaceState({}, '', `/clusters${search}`);
+    dashboardCache.get.mockImplementation(async (fn) =>
+      (fn?.name || '').includes('Workspaces') ? {} : ROWS
+    );
+    render(<Clusters />);
+    await waitFor(() => expect(dashboardCache.get).toHaveBeenCalled());
+  };
+
+  const rowOf = async (name) =>
+    (await within(await screen.findByRole('table')).findByText(name)).closest(
+      'tr'
+    );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    window.history.replaceState({}, '', '/clusters');
+  });
+
+  it('shows the display name in the Infra cell', async () => {
+    await openRowsAt('?owner=all');
+    const labeled = await rowOf('alpha-train');
+    expect(labeled.textContent).toContain('Kubernetes (training-prod)');
+    expect(labeled.textContent).not.toContain('ctx-a1b2');
+    // A row without a display name reads as before.
+    const plain = await rowOf('beta-eval');
+    expect(plain.textContent).toContain('Kubernetes (ctx-plain)');
+  });
+
+  it('filters on the context name, not the display name', async () => {
+    await openRowsAt('?owner=all&infra=ctx-a1b2');
+    await waitFor(() => expect(clusterNames()).toEqual(['alpha-train']));
+  });
+
+  it('matches no row by the display name', async () => {
+    await openRowsAt('?owner=all&infra=training-prod');
+    await waitFor(() => expect(screen.queryByText('beta-eval')).toBeNull());
+    expect(clusterNames()).toEqual([]);
+  });
+});

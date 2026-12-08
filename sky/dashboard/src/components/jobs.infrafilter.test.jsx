@@ -638,3 +638,43 @@ describe('the Infra suggestions the table publishes', () => {
     expect(published().infra).toEqual(['slurm/prod-gpu']);
   });
 });
+
+// The display name of a Kubernetes context is what the Infra cell reads, and
+// nothing else: the suggestions stay `--infra` specs with the context name,
+// which is what the server matches.
+describe('a Kubernetes context with a display name', () => {
+  const labeled = {
+    ...job(2, 'train-llama', 'Kubernetes', 'cluster-2', '1xH100'),
+    infra_display: 'Kubernetes (training-prod)',
+    full_infra_display: 'Kubernetes (training-prod, cluster-2) (1xH100)',
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    getCurrentUserInfo.mockResolvedValue({ id: 'local', name: 'local' });
+  });
+
+  it('shows the display name in the Infra cell', async () => {
+    respondWith([
+      job(1, 'ocmask-lm80', 'Slurm', 'prod-gpu', '8xB300'),
+      labeled,
+    ]);
+    renderTable(jest.fn());
+    const row = (await screen.findByText('train-llama')).closest('tr');
+    expect(row.textContent).toContain('Kubernetes (training-prod)');
+    expect(row.textContent).not.toContain('cluster-2');
+    // A row without a display name reads as before.
+    const plain = screen.getByText('ocmask-lm80').closest('tr');
+    expect(plain.textContent).toContain('Slurm (prod-gpu)');
+  });
+
+  it('keeps suggesting the context name to filter on', async () => {
+    respondWith([labeled]);
+    const setValueList = jest.fn();
+    renderTable(setValueList);
+    const published = publishedInfra(setValueList);
+
+    await waitFor(() => expect(published()).toBeTruthy());
+    expect(published().infra).toEqual(['kubernetes/cluster-2']);
+  });
+});

@@ -25,6 +25,7 @@ from sky.adaptors import common as adaptors_common
 from sky.backends import backend_utils
 from sky.catalog import common as service_catalog_common
 from sky.data import storage as storage_lib
+from sky.provision.kubernetes import utils as kubernetes_utils
 from sky.serve import constants as serve_constants
 from sky.serve import runner as serve_runner
 from sky.serve import serve_rpc_utils
@@ -1621,6 +1622,12 @@ def status(
 
     _resolve_user_names(service_records)
     _withhold_details_of_others(service_records)
+    # The display names of Kubernetes contexts are in this server's config,
+    # which the controller does not have, so they are added here.
+    kubernetes_utils.add_region_display_names(
+        replica for service_record in service_records
+        for replica in service_record.get('replica_info') or []
+        if isinstance(replica, dict))
 
     return service_records
 

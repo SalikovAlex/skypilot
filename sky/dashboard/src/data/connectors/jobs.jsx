@@ -16,6 +16,7 @@ import { apiClient } from './client';
 import { fetchResult } from './syncCalls';
 import { trackJobAction } from '@/lib/analytics';
 import { applyEnhancements } from '@/plugins/dataEnhancement';
+import { regionDisplayLabels } from '@/utils/infraUtils';
 
 /**
  * Tooltip for a job's status badge: pending reason for PENDING jobs, the
@@ -306,6 +307,10 @@ export async function getManagedJobs(options = {}) {
       let cluster_resources = '';
       let infra = '';
       let full_infra = '';
+      // What the Infra cell shows for a Kubernetes context with a display
+      // name. `infra` and `full_infra` keep the context name.
+      let infra_display;
+      let full_infra_display;
 
       try {
         cloud = job.cloud || '';
@@ -323,12 +328,26 @@ export async function getManagedJobs(options = {}) {
         }
 
         full_infra = infra;
+        const displayLabels = cloud
+          ? regionDisplayLabels(
+              region,
+              job.region_display_name,
+              job.region_display_name_ambiguous
+            )
+          : null;
+        if (displayLabels) {
+          infra_display = `${cloud} (${displayLabels.short})`;
+          full_infra_display = `${cloud} (${displayLabels.full})`;
+        }
         if (job.accelerators) {
           const accel_str = Object.entries(job.accelerators)
             .map(([key, value]) => `${value}x${key}`)
             .join(', ');
           if (accel_str) {
             full_infra += ` (${accel_str})`;
+            if (full_infra_display) {
+              full_infra_display += ` (${accel_str})`;
+            }
           }
         }
       } catch (e) {
@@ -354,6 +373,7 @@ export async function getManagedJobs(options = {}) {
         zone: job.zone && job.zone !== '-' ? job.zone : null,
         infra: infra,
         full_infra: full_infra,
+        ...(infra_display && { infra_display, full_infra_display }),
         recoveries: job.recovery_count,
         details: job.details || job.failure_reason,
         // Mirror the cluster INIT tooltip: surface the pending reason on
