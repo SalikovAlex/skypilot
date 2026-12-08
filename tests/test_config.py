@@ -17,6 +17,7 @@ from sqlalchemy.dialects import sqlite
 import sky
 from sky import skypilot_config
 import sky.exceptions
+from sky.provision.kubernetes import utils as kubernetes_utils
 from sky.server import common as server_common
 from sky.server import config_db
 from sky.server import plugins
@@ -3031,6 +3032,65 @@ def test_remote_override_ignores_auto_mounts(monkeypatch, tmp_path,
                 'mount_paths': ['/s']
             }], server_mounts
         ]
+
+
+@pytest.mark.parametrize('from_loopback', [True, False])
+def test_remote_override_ignores_context_display_name(monkeypatch, tmp_path,
+                                                      from_loopback) -> None:
+    """The server resolves and shows display names outside of a request's
+    config override too, so only its own count for a remote client; a loopback
+    client still sets them."""
+    config_path = tmp_path / 'config.yaml'
+    config_path.write_text(
+        textwrap.dedent("""\
+            kubernetes:
+              context_configs:
+                ctx1:
+                  display_name: server-name
+                ctx3:
+                  display_name: same-name
+            """))
+    monkeypatch.setattr(skypilot_config, '_GLOBAL_CONFIG_PATH', config_path)
+    skypilot_config.reload_config()
+
+    warn = mock.patch.object(skypilot_config.logger, 'warning')
+    with warn as mock_warning, skypilot_config.override_skypilot_config(
+        {
+            'kubernetes': {
+                'context_configs': {
+                    'ctx1': {
+                        'display_name': 'client-name'
+                    },
+                    'ctx2': {
+                        'display_name': 'client-only',
+                        'provision_timeout': 456
+                    },
+                    'ctx3': {
+                        'display_name': 'same-name'
+                    },
+                },
+            }
+        },
+            from_loopback=from_loopback):
+        got = kubernetes_utils.get_context_display_names()
+        assert skypilot_config.get_effective_region_config(
+            cloud='kubernetes', region='ctx2',
+            keys=('provision_timeout',)) == 456
+    warned = ' '.join(str(c) for c in mock_warning.call_args_list)
+    if from_loopback:
+        assert got == {
+            'ctx1': 'client-name',
+            'ctx2': 'client-only',
+            'ctx3': 'same-name'
+        }
+        assert 'display_name' not in warned
+    else:
+        assert got == {'ctx1': 'server-name', 'ctx3': 'same-name'}
+        # The user is told which names were ignored; a name equal to the
+        # server's is not one of them.
+        assert 'kubernetes.context_configs.ctx1.display_name' in warned
+        assert 'kubernetes.context_configs.ctx2.display_name' in warned
+        assert 'ctx3' not in warned
 
 
 @pytest.mark.parametrize(

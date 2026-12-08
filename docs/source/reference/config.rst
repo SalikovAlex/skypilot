@@ -2620,8 +2620,9 @@ The context name stays the identifier of the cluster. The display name is shown 
 the context name in ``--infra k8s/<display_name>``. It can be changed at any time without
 affecting running clusters and jobs. See :ref:`multi-kubernetes-display-name`.
 
-It can only be set per context. It must start with a letter or a digit, contain only letters,
-digits, ``.``, ``_`` and ``-``, and be at most 63 characters long.
+It can only be set per context, and a remote API server reads it only from its own config. It must
+start with a letter or a digit, contain only letters, digits, ``.``, ``_`` and ``-``, and be at
+most 63 characters long.
 
 Example:
 

@@ -234,7 +234,8 @@ A few things to note:
 * JSON output and the API keep returning the context name. ``sky status -o json`` returns the
   display name in the additional ``region_display_name`` field.
 * With a remote API server, set the display name in the server's config, so that all users and
-  the dashboard see the same name.
+  the dashboard see the same name. A remote API server ignores a display name set in a client's
+  local config.
 * ``sky jobs queue`` and ``sky serve status`` show the context name.
 
 

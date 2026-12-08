@@ -775,11 +775,21 @@ SKIPPED_CLIENT_OVERRIDE_KEYS: List[Tuple[str, ...]] = [
 REMOTE_SKIPPED_CLIENT_OVERRIDE_KEYS: List[Tuple[str, ...]] = [
     ('kubernetes', 'allowed_contexts'),
     # Auto-mounts attach volumes without checking who may use them, so only
-    # the server's own entries count. Per-context entries are stripped in
-    # `override_skypilot_config`.
+    # the server's own entries count. Per-context entries are skipped with
+    # REMOTE_SKIPPED_CLIENT_CONTEXT_CONFIG_KEYS.
     ('kubernetes', 'auto_mounts'),
     ('ssh', 'allowed_node_pools'),
     ('slurm', 'allowed_clusters'),
+]
+
+# Keys under `kubernetes.context_configs.<context>` that are skipped like
+# REMOTE_SKIPPED_CLIENT_OVERRIDE_KEYS.
+REMOTE_SKIPPED_CLIENT_CONTEXT_CONFIG_KEYS: List[str] = [
+    'auto_mounts',
+    # The server resolves and shows display names outside of a request's
+    # config override too (`sky gpus list`, the dashboard), so a name set by a
+    # client would only work for some commands.
+    'display_name',
 ]
 
 # Constants for Azure blob storage
